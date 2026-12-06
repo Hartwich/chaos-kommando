@@ -1,11 +1,9 @@
-import { chaosKommandoManifest } from "../manifest.js";
-import { ChaosKommandoHostScene } from "./ChaosKommandoHostScene.js";
+import type { HostGame } from "@open-party-lab/game-core";
+import { craterBrigadeManifest } from "../manifest.js";
+import { mountCraterBrigadeHost } from "./HostView.js";
 
-export const hostGame = {
-  id: chaosKommandoManifest.id,
-  displayName: chaosKommandoManifest.displayName,
-  sceneKey: chaosKommandoManifest.hostView,
-  scene: ChaosKommandoHostScene
-} as const;
-
-export { ChaosKommandoHostScene };
+export const hostGame: HostGame = {
+  id: craterBrigadeManifest.id,
+  displayName: craterBrigadeManifest.displayName,
+  mountDom: mountCraterBrigadeHost
+};

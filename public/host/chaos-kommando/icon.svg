@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e3a5f"/>
+      <stop offset="60%" stop-color="#3877a8"/>
+      <stop offset="100%" stop-color="#f6bd60"/>
+    </linearGradient>
+    <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="50%" stop-color="#d97706"/>
+      <stop offset="100%" stop-color="#78350f"/>
+    </linearGradient>
+    <linearGradient id="blast" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fffbeb"/>
+      <stop offset="50%" stop-color="#fb923c"/>
+      <stop offset="100%" stop-color="#dc2626"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="26" fill="url(#sky)"/>
+  <circle cx="96" cy="34" r="24" fill="url(#blast)" opacity="0.92"/>
+  <path d="M84 34 L94 14 L100 28 L116 20 L106 36 L118 46 L102 44 L96 58 L90 42 L74 44 Z" fill="#fef08a"/>
+  <path d="M0 92 Q28 74 56 84 Q88 94 128 78 L128 128 L0 128 Z" fill="#5c4033"/>
+  <path d="M0 92 Q28 74 56 84 Q88 94 128 78 L128 89 Q88 104 56 94 Q28 84 0 100 Z" fill="#22c55e"/>
+  <path d="M0 112 Q32 106 64 112 T128 112 L128 128 L0 128 Z" fill="#0ea5e9" opacity="0.9"/>
+  <!-- Cute Fox Gunner Silhouette -->
+  <g transform="translate(42,68)">
+    <ellipse cx="0" cy="14" rx="14" ry="12" fill="#ea580c" stroke="#431407" stroke-width="2.5"/>
+    <circle cx="0" cy="-2" r="13" fill="#f97316" stroke="#431407" stroke-width="2.5"/>
+    <polygon points="-11,-10 -15,-25 -2,-15" fill="#ea580c" stroke="#431407" stroke-width="2.2"/>
+    <polygon points="11,-10 15,-25 2,-15" fill="#ea580c" stroke="#431407" stroke-width="2.2"/>
+    <ellipse cx="0" cy="2" rx="9" ry="6" fill="#ffedd5"/>
+    <circle cx="-4" cy="-4" r="2.2" fill="#1e293b"/>
+    <circle cx="5" cy="-4" r="2.2" fill="#1e293b"/>
+    <!-- Brass goggles -->
+    <rect x="-11" y="-13" width="22" height="6" rx="3" fill="#78350f"/>
+    <circle cx="-5" cy="-10" r="4.5" fill="#38bdf8" stroke="#fbbf24" stroke-width="2"/>
+    <circle cx="5" cy="-10" r="4.5" fill="#38bdf8" stroke="#fbbf24" stroke-width="2"/>
+    <!-- Brass Bazooka -->
+    <g transform="rotate(-24 6 6)">
+      <rect x="-6" y="1" width="38" height="10" rx="4" fill="url(#brass)" stroke="#431407" stroke-width="2.2"/>
+      <rect x="28" y="-2" width="8" height="16" rx="3" fill="#92400e" stroke="#431407" stroke-width="2"/>
+    </g>
+  </g>
+</svg>

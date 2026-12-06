@@ -1,318 +1,370 @@
-import type { PlayerInput } from "@open-party-lab/game-core";
+import type { BaseRoundState, PlayerInput } from "@open-party-lab/game-core";
 
-export type ChaosKommandoWeaponId =
-  | "kicher-bazooka"
-  | "enten-granate"
-  | "plunder-pistole"
-  | "regenbogen-rakete"
-  | "splitter-granate"
-  | "konfetti-schrot"
-  | "bohrer-rakete"
-  | "gummi-huhn"
-  | "seifenblasen-bombe"
-  | "keks-moerser"
-  | "dynamit"
-  | "heilige-granate"
-  | "banane"
-  | "baseball-schlaeger"
+export type CritterSpeciesId =
+  | "fox"
+  | "bear"
+  | "frog"
+  | "raccoon"
+  | "owl"
+  | "badger";
+
+export type CraterArenaBiomeId =
+  | "emerald_isles"
+  | "amber_canyon"
+  | "frost_fjord";
+
+export type CraterCharacterStyle = "marshmallows" | "critters";
+
+export type CraterArenaSetting = CraterArenaBiomeId | "random";
+
+export type CraterWeaponId =
+  | "bazooka"
+  | "rail_rocket"
+  | "drill_rocket"
+  | "grenade"
+  | "cluster"
+  | "banana_bomb"
+  | "holy_grenade"
+  | "bubble_bomb"
+  | "shotgun"
   | "minigun"
-  /** Vier eigenstaendige Luftschlaege mit unterschiedlichem Trefferbild. */
-  | "funk-bombenteppich"
-  | "leucht-salve"
-  | "signal-schauer"
-  | "pfeifen-sturzflug"
-  /** Werkzeug statt Waffe: Ninjaseil zum Schwingen und Klettern. */
-  | "seilzug";
+  | "homing_drone"
+  | "dynamite"
+  | "airstrike"
+  | "dive_bomb"
+  | "power_bat"
+  | "fire_bomb";
 
-export type ChaosKommandoMercenaryRole =
-  | "sprinter"
-  | "grenadier"
-  | "chaos-schuetze";
+export type CraterWeaponFireMode = "charged" | "instant";
 
-export type ChaosKommandoWeaponFireMode = "charged" | "instant";
-export type ChaosKommandoExplosionSourceId = ChaosKommandoWeaponId | "abschieds-bumm" | "mine";
-
-export interface ChaosKommandoMoveInput extends PlayerInput {
-  type: "move";
-  moveX: number;
-  moveY: number;
-}
-
-export interface ChaosKommandoAimInput extends PlayerInput {
-  type: "aim";
-  aimX: number;
-  aimY: number;
-}
-
-export interface ChaosKommandoJumpInput extends PlayerInput {
-  type: "jump";
-  kind?: "forward" | "backflip";
-}
-
-export interface ChaosKommandoSelectMercenaryInput extends PlayerInput {
-  type: "select-mercenary";
-  mercenaryId: string;
-}
-
-export interface ChaosKommandoSelectWeaponInput extends PlayerInput {
-  type: "select-weapon";
-  weaponId: ChaosKommandoWeaponId;
-}
-
-export interface ChaosKommandoFireStartInput extends PlayerInput {
-  type: "fire:start";
-}
-
-export interface ChaosKommandoFireReleaseInput extends PlayerInput {
-  type: "fire:release";
-}
-
-export interface ChaosKommandoSetFuseInput extends PlayerInput {
-  type: "set-fuse";
-  seconds: number;
-}
-
-export interface ChaosKommandoEndTurnInput extends PlayerInput {
-  type: "end-turn";
-}
-
-export interface ChaosKommandoRopeInput extends PlayerInput { type: "rope:toggle" }
-export interface ChaosKommandoReelInput extends PlayerInput { type: "rope:reel"; direction: -1 | 0 | 1 }
-
-export type ChaosKommandoInput =
-  | ChaosKommandoRopeInput
-  | ChaosKommandoReelInput
-  | ChaosKommandoSetFuseInput
-  | ChaosKommandoEndTurnInput
-  | ChaosKommandoMoveInput
-  | ChaosKommandoAimInput
-  | ChaosKommandoJumpInput
-  | ChaosKommandoSelectMercenaryInput
-  | ChaosKommandoSelectWeaponInput
-  | ChaosKommandoFireStartInput
-  | ChaosKommandoFireReleaseInput;
-
-export interface ChaosKommandoWeaponDefinition {
-  id: ChaosKommandoWeaponId;
+export interface CraterWeaponSummary {
+  id: CraterWeaponId;
   displayName: string;
   description: string;
+  fireMode: CraterWeaponFireMode;
   iconPath: string;
   accentColor: string;
-  fireMode: ChaosKommandoWeaponFireMode;
-  damage: number;
-  blastRadius: number;
-  projectileSpeed: number;
-  gravityScale: number;
-  /** How strongly wind pushes this projectile (Worms: rockets 1, grenades 0). */
-  windScale: number;
-  fuseMs: number | null;
-  /** <= 0 means the weapon does not carve a crater (e.g. baseball bat). */
-  craterDepth: number;
+  supportsFuse: boolean;
+  maxCharges: number | null; // null = infinite
 }
 
-export interface ChaosKommandoMercenaryState {
+export type CritterAnimState =
+  | "idle"
+  | "walk"
+  | "jump"
+  | "backflip"
+  | "fall"
+  | "rope"
+  | "tumble"
+  | "dying"
+  | "celebrate"
+  | "dead";
+
+export interface CraterUnitState {
   id: string;
-  name: string;
-  role: ChaosKommandoMercenaryRole;
   playerId: string;
   playerName: string;
+  name: string;
+  species: CritterSpeciesId;
   teamColor: string;
-  accentColor: string;
-  spritePath: string;
   portraitPath: string;
   x: number;
   y: number;
   vx: number;
   vy: number;
-  radius: number;
+  facing: 1 | -1;
+  aimAngle: number; // radians, 0 = right, -PI/2 = up
   hp: number;
   maxHp: number;
   alive: boolean;
+  dying: boolean;
   grounded: boolean;
-  jumpKind: "forward" | "backflip" | "rope" | null;
-  facing: "left" | "right";
-  aimAngleRad: number;
-  ammo: Record<ChaosKommandoWeaponId, number>;
+  animState: CritterAnimState;
+  lastDamagedAt: number;
+  lastFiredAt: number;
+  fallPeakY: number;
+  kills: number;
+  ammo: Record<CraterWeaponId, number>;
+  ropeUses: number;
 }
 
-export interface ChaosKommandoPlayerState {
+export interface CraterPlayerState {
   playerId: string;
   name: string;
   color: string;
-  mercenaries: ChaosKommandoMercenaryState[];
-  aliveMercenaryCount: number;
+  species: CritterSpeciesId;
   eliminated: boolean;
+  totalDamageDealt: number;
+  kills: number;
+  nextUnitCursor: number;
+  units: CraterUnitState[];
 }
 
-export interface ChaosKommandoProjectileState {
+export interface CraterTerrainCarveOp {
+  id: number;
+  x: number;
+  y: number;
+  radius: number;
+  scorchRadius: number;
+}
+
+export interface CraterTerrainState {
+  biome: CraterArenaBiomeId;
+  seed: number;
+  worldWidth: number;
+  worldHeight: number;
+  waterLevel: number;
+  baseWaterLevel: number;
+  carves: CraterTerrainCarveOp[];
+}
+
+export type CraterProjectileKind =
+  | "rocket"
+  | "rail_rocket"
+  | "drill_rocket"
+  | "grenade"
+  | "cluster_shell"
+  | "cluster_bomblet"
+  | "banana_shell"
+  | "banana_child"
+  | "holy_grenade"
+  | "bubble_bomb"
+  | "homing_drone"
+  | "dynamite"
+  | "airstrike_bomb"
+  | "dive_bomb"
+  | "fire_bottle"
+  | "fire_ember";
+
+export interface CraterProjectileState {
   id: string;
-  weaponId: ChaosKommandoWeaponId;
+  kind: CraterProjectileKind;
+  weaponId: CraterWeaponId;
   ownerPlayerId: string;
-  ownerMercenaryId: string;
+  ownerUnitId: string;
   x: number;
   y: number;
   vx: number;
   vy: number;
   radius: number;
-  ageMs: number;
-  fuseMs: number | null;
-  armed: boolean;
+  bounces: number;
+  fuseEndsAt: number | null;
+  spawnedAt: number;
+  targetUnitId?: string | null;
+  armedAt?: number;
+  /** For drill_rocket: remaining distance in px to bore through solid rock before exploding. */
+  drillRemainingPx?: number;
+  drilling?: boolean;
+  color: string;
 }
 
-export interface ChaosKommandoExplosionState {
-  id: string;
-  sourceWeaponId: ChaosKommandoExplosionSourceId;
+export type CraterExplosionSource = CraterWeaponId | "mine" | "barrel" | "death_blast";
+
+export interface CraterExplosionEvent {
+  id: number;
   x: number;
   y: number;
   radius: number;
+  weaponId: CraterExplosionSource;
+  createdAt: number;
+  isFire?: boolean;
+  isHoly?: boolean;
+}
+
+export interface CraterWeaponActionEvent {
+  id: number;
+  unitId: string;
+  weaponId: CraterWeaponId;
+  x: number;
+  y: number;
+  angle: number;
+  hitX?: number;
+  hitY?: number;
+  firedAt: number;
+}
+
+export interface CraterDamageNumberEvent {
+  id: number;
+  x: number;
+  y: number;
+  amount: number;
+  unitId: string;
   color: string;
+  createdAt: number;
+  kind: "damage" | "heal" | "splash" | "ammo";
+  label?: string;
+}
+
+export interface CraterGravestoneState {
+  id: string;
+  unitId: string;
+  playerId: string;
+  unitName: string;
+  species: CritterSpeciesId;
+  teamColor: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  grounded: boolean;
   createdAt: number;
 }
 
-export interface ChaosKommandoGravestoneState {
-  id: string;
-  mercenaryId: string;
-  playerId: string;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  radius: number;
-  grounded: boolean;
-}
-
-export interface ChaosKommandoTurnState {
-  turnNumber: number;
-  currentPlayerId: string;
-  activeMercenaryId: string;
-  currentWeaponId: ChaosKommandoWeaponId;
-  turnEndsAt: number;
-  fuseSeconds: number;
-  /**
-   * Bis dahin faehrt die Kamera zum neuen Soeldner: die Zuguhr steht, und
-   * Bewegen, Springen und Feuern sind gesperrt.
-   */
-  prepEndsAt: number;
-  hasFired: boolean;
-  resolvingShot: boolean;
-  chargeStartedAt: number | null;
-  chargeRatio: number;
-  settleEndsAt: number | null;
-  /** While set, the active team may retreat (move/jump) but not fire again. */
-  retreatEndsAt: number | null;
-  crosshairX: number;
-  crosshairY: number;
-  crosshairDistance: number;
-}
-
-/** A circular hole punched out of the terrain (true 2D destruction incl. tunnels). */
-export interface ChaosKommandoCraterState {
-  x: number;
-  y: number;
-  r: number;
-}
-
-/**
- * Solid mass added above the heightmap: floating islands and rock spurs.
- * Craters are subtracted from platforms too, so they stay destructible.
- */
-export interface ChaosKommandoPlatformState {
-  x: number;
-  y: number;
-  /** Horizontal radius. */
-  rx: number;
-  /** Vertical radius. */
-  ry: number;
-  /** Optional normalized rock contour, relative to x/y and rx/ry. */
-  contour?: { x: number; y: number }[];
-}
-
-export interface ChaosKommandoTerrainState {
-  mapId: string;
-  mapName: string;
-  width: number;
-  height: number;
-  waterlineY: number;
-  sampleSpacing: number;
-  samples: number[];
-  craters: ChaosKommandoCraterState[];
-  platforms: ChaosKommandoPlatformState[];
-}
-
-export interface ChaosKommandoMineState {
+export interface CraterMineState {
   id: string;
   x: number;
   y: number;
   vx: number;
   vy: number;
-  radius: number;
-  grounded: boolean;
-  /** Timestamp when the mine will explode after being triggered; null = dormant. */
-  explodesAt: number | null;
+  armedAt: number | null;
+  detonateAt: number | null;
+  exploded: boolean;
 }
 
-export interface ChaosKommandoCrateState {
+export interface CraterBarrelState {
   id: string;
   x: number;
   y: number;
   vx: number;
   vy: number;
-  radius: number;
-  grounded: boolean;
-  weaponId: ChaosKommandoWeaponId;
-  amount: number;
+  hp: number;
+  exploded: boolean;
 }
 
-/**
- * Aktives Ninjaseil. Nur der Soeldner am Zug kann eines haben.
- * Der Anker haengt am Terrain und loest sich, wenn dort ein Krater entsteht.
- */
-export interface ChaosKommandoRopeState {
-  mercenaryId: string;
+export interface CraterCrateState {
+  id: string;
+  kind: "medkit" | "weapon";
+  weaponId?: CraterWeaponId;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  grounded: boolean;
+  collected: boolean;
+  spawnedAt: number;
+  landedAt: number | null;
+}
+
+export interface CraterRopeState {
+  unitId: string;
   anchorX: number;
   anchorY: number;
-  /** Aktuelle Seillaenge in Pixeln. */
   length: number;
   reelInput: -1 | 0 | 1;
 }
 
-export interface ChaosKommandoWindState {
-  strength: number;
-  direction: -1 | 1;
+export interface CraterAirstrikePlaneState {
+  id: number;
+  kind: "carpet" | "dive_bomb";
+  y: number;
+  direction: 1 | -1;
+  startX: number;
+  targetX: number;
+  startedAt: number;
+  durationMs: number;
+  droppedCount: number;
+  totalBombs: number;
+  ownerPlayerId: string;
+  ownerUnitId: string;
+}
+
+export interface CraterBurstState {
+  weaponId: CraterWeaponId;
+  unitId: string;
+  playerId: string;
+  remaining: number;
+  nextAtMs: number;
+  intervalMs: number;
+  shotIndex: number;
+}
+
+export interface CraterDeathSequenceState {
+  unitId: string;
+  attackerPlayerId: string | null;
+  startedAt: number;
+  explodeAt: number;
+  exploded: boolean;
+  finishAt: number;
+}
+
+export interface CraterWindState {
+  strength: number; // -1 to +1
+  accelX: number;   // px/s^2 applied to wind-affected projectiles
   label: string;
 }
 
-export interface ChaosKommandoState {
-  language: import("@open-party-lab/game-core").SupportedLanguage;
-  terrain: ChaosKommandoTerrainState;
-  players: ChaosKommandoPlayerState[];
-  turn: ChaosKommandoTurnState;
-  weapons: ChaosKommandoWeaponDefinition[];
-  projectiles: ChaosKommandoProjectileState[];
-  /** Bounded authoritative attack events; survives a projectile disappearing between snapshots. */
-  weaponActions: ChaosKommandoWeaponAction[];
-  explosions: ChaosKommandoExplosionState[];
-  gravestones: ChaosKommandoGravestoneState[];
-  mines: ChaosKommandoMineState[];
-  crates: ChaosKommandoCrateState[];
-  rope: ChaosKommandoRopeState | null;
-  wind: ChaosKommandoWindState;
-  /** True once the rising-water sudden death has started. */
-  suddenDeath: boolean;
-  winnerPlayerId?: string;
-  winnerName?: string;
-  isDraw: boolean;
-  cameraFocusX: number;
-  cameraFocusY: number;
-  actionLog: string[];
+export interface CraterTurnState {
+  turnNumber: number;
+  currentPlayerId: string | null;
+  activeUnitId: string | null;
+  currentWeaponId: CraterWeaponId | null;
+  fuseSeconds: number;
+  shotsRemainingInTurn: number;
+  hasFired: boolean;
+  prepEndsAt: number;
+  turnEndsAt: number;
+  retreatEndsAt: number | null;
+  resolvingShot: boolean;
+  settleSince: number | null;
+  chargeStartedAt: number | null;
+  chargeRatio: number;
+  suddenDeathActive: boolean;
 }
 
-export interface ChaosKommandoWeaponAction {
-  id: string;
-  mercenaryId: string;
-  weaponId: ChaosKommandoWeaponId;
-  x: number;
-  y: number;
-  angleRad: number;
-  firedAt: number;
+export interface CraterHeldControlState {
+  moveX: number;
+  moveY: number;
+  aimX: number;
+  aimY: number;
 }
+
+export interface CraterBrigadeState extends BaseRoundState {
+  settings: {
+    arena: CraterArenaSetting;
+    characterStyle: CraterCharacterStyle;
+    squadSize: number;
+    turnSeconds: number;
+    suddenDeath: boolean;
+  };
+  terrain: CraterTerrainState;
+  wind: CraterWindState;
+  turn: CraterTurnState;
+  weapons: CraterWeaponSummary[];
+  players: CraterPlayerState[];
+  projectiles: CraterProjectileState[];
+  gravestones: CraterGravestoneState[];
+  mines: CraterMineState[];
+  barrels: CraterBarrelState[];
+  crates: CraterCrateState[];
+  rope: CraterRopeState | null;
+  airstrike: CraterAirstrikePlaneState | null;
+  burst: CraterBurstState | null;
+  deathQueue: Array<{ unitId: string; attackerPlayerId: string | null }>;
+  activeDeath: CraterDeathSequenceState | null;
+  weaponActions: CraterWeaponActionEvent[];
+  explosions: CraterExplosionEvent[];
+  damageNumbers: CraterDamageNumberEvent[];
+  heldControls: Record<string, CraterHeldControlState>;
+  winnerPlayerId: string | null;
+  winnerName: string | null;
+  nextEventId: number;
+  lastBanner?: {
+    id: number;
+    text: string;
+    tone: "info" | "warning" | "victory";
+    expiresAt: number;
+  } | null;
+}
+
+export type CraterBrigadeInput =
+  | (PlayerInput & { type: "move"; moveX: number; moveY: number })
+  | (PlayerInput & { type: "aim"; aimX: number; aimY: number })
+  | (PlayerInput & { type: "jump"; style?: "hop" | "backflip" })
+  | (PlayerInput & { type: "select-weapon"; weaponId: CraterWeaponId })
+  | (PlayerInput & { type: "select-unit"; unitId: string })
+  | (PlayerInput & { type: "set-fuse"; seconds: number })
+  | (PlayerInput & { type: "fire:start" })
+  | (PlayerInput & { type: "fire:release" })
+  | (PlayerInput & { type: "rope:toggle" })
+  | (PlayerInput & { type: "rope:reel"; direction: -1 | 0 | 1 })
+  | (PlayerInput & { type: "end-turn" });

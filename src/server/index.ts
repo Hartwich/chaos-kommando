@@ -1,2 +1,1 @@
-export { chaosKommandoServerGame as serverGame } from "./ChaosKommandoServerGame.js";
-export { chaosKommandoServerGame } from "./ChaosKommandoServerGame.js";
+export { craterBrigadeServerGame as serverGame, craterBrigadeServerGame } from "./CraterBrigadeServerGame.js";
