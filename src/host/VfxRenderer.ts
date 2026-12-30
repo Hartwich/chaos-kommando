@@ -107,6 +107,17 @@ export class VfxRenderer {
   private landedCrates = new Set<string>();
   private shakeIntensity = 0;
   private hitstopSec = 0;
+  private performanceMode = false;
+
+  setPerformanceMode(enabled: boolean): void {
+    this.performanceMode = enabled;
+    if (enabled) {
+      this.lightFlashes = [];
+      if (this.particles.length > 150) {
+        this.particles = this.particles.slice(-150);
+      }
+    }
+  }
 
   reset(): void {
     this.particles = [];
@@ -277,14 +288,16 @@ export class VfxRenderer {
     }
 
     // Phase 1: Additive radiant flash lighting up surrounding terrain & units!
-    this.lightFlashes.push({
-      x,
-      y,
-      radius: radius * (isHoly ? 2.8 : 2.3),
-      color: isHoly ? "#fef9c3" : source === "bubble_bomb" ? "#67e8f9" : "#fb923c",
-      life: 0,
-      maxLife: isHoly ? 0.36 : 0.24
-    });
+    if (!this.performanceMode) {
+      this.lightFlashes.push({
+        x,
+        y,
+        radius: radius * (isHoly ? 2.8 : 2.3),
+        color: isHoly ? "#fef9c3" : source === "bubble_bomb" ? "#67e8f9" : "#fb923c",
+        life: 0,
+        maxLife: isHoly ? 0.36 : 0.24
+      });
+    }
 
     this.shockwaves.push({
       x,
@@ -656,7 +669,7 @@ export class VfxRenderer {
       p.radius = Math.max(0.5, p.radius + p.grow * dt);
       nextParticles.push(p);
     }
-    this.particles = nextParticles.slice(-520);
+    this.particles = nextParticles.slice(-(this.performanceMode ? 150 : 520));
 
     this.shockwaves = this.shockwaves.filter((sw) => {
       sw.life += dt;
@@ -962,7 +975,7 @@ export class VfxRenderer {
     }
 
     // Additive Explosion Light Blooms (strictly wrapped in save/restore!)
-    if (this.lightFlashes.length > 0) {
+    if (!this.performanceMode && this.lightFlashes.length > 0) {
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
       for (const lf of this.lightFlashes) {

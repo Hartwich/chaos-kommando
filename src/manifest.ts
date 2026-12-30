@@ -51,7 +51,7 @@ export const craterBrigadeManifest = {
   broadcast: {
     hostStateIntervalMs: 33,
     controllerStateIntervalMs: 90,
-    deferInputBroadcastToTick: false
+    deferInputBroadcastToTick: true
   },
   lobbySetup: {
     title: "Schlachtfeld-Einstellungen",

@@ -125,6 +125,11 @@ export class TerrainRenderer {
   private clouds: CloudProp[] = [];
   private motes: AmbientMote[] = [];
   private stars: Array<{ x: number; y: number; r: number; twinkle: number }> = [];
+  private performanceMode = false;
+
+  setPerformanceMode(enabled: boolean): void {
+    this.performanceMode = enabled;
+  }
 
   constructor() {
     this.terrainCanvas = document.createElement("canvas");
@@ -489,27 +494,29 @@ export class TerrainRenderer {
       }
 
       // Shimmering Aurora ribbons
-      ctx.save();
-      for (let ribbon = 0; ribbon < 2; ribbon++) {
-        const auroraGrad = ctx.createLinearGradient(0, viewHeight * 0.05, 0, viewHeight * 0.42);
-        auroraGrad.addColorStop(0, "rgba(16, 185, 129, 0)");
-        auroraGrad.addColorStop(0.45, ribbon === 0 ? "rgba(52, 211, 153, 0.22)" : "rgba(139, 92, 246, 0.18)");
-        auroraGrad.addColorStop(1, "rgba(56, 189, 248, 0)");
-        ctx.fillStyle = auroraGrad;
-        ctx.beginPath();
-        ctx.moveTo(0, viewHeight * 0.36);
-        for (let x = 0; x <= viewWidth; x += 36) {
-          const wave =
-            Math.sin(x * 0.006 + timeSec * (0.55 + ribbon * 0.2) + ribbon * 2) * 32 +
-            Math.cos(x * 0.012 - timeSec * 0.35) * 16;
-          ctx.lineTo(x, viewHeight * (0.16 + ribbon * 0.07) + wave);
+      if (!this.performanceMode) {
+        ctx.save();
+        for (let ribbon = 0; ribbon < 2; ribbon++) {
+          const auroraGrad = ctx.createLinearGradient(0, viewHeight * 0.05, 0, viewHeight * 0.42);
+          auroraGrad.addColorStop(0, "rgba(16, 185, 129, 0)");
+          auroraGrad.addColorStop(0.45, ribbon === 0 ? "rgba(52, 211, 153, 0.22)" : "rgba(139, 92, 246, 0.18)");
+          auroraGrad.addColorStop(1, "rgba(56, 189, 248, 0)");
+          ctx.fillStyle = auroraGrad;
+          ctx.beginPath();
+          ctx.moveTo(0, viewHeight * 0.36);
+          for (let x = 0; x <= viewWidth; x += 36) {
+            const wave =
+              Math.sin(x * 0.006 + timeSec * (0.55 + ribbon * 0.2) + ribbon * 2) * 32 +
+              Math.cos(x * 0.012 - timeSec * 0.35) * 16;
+            ctx.lineTo(x, viewHeight * (0.16 + ribbon * 0.07) + wave);
+          }
+          ctx.lineTo(viewWidth, viewHeight * 0.44);
+          ctx.lineTo(0, viewHeight * 0.44);
+          ctx.closePath();
+          ctx.fill();
         }
-        ctx.lineTo(viewWidth, viewHeight * 0.44);
-        ctx.lineTo(0, viewHeight * 0.44);
-        ctx.closePath();
-        ctx.fill();
+        ctx.restore();
       }
-      ctx.restore();
     }
 
     // Sun / Moon disc + soft atmospheric halo
@@ -862,6 +869,7 @@ export class TerrainRenderer {
     windStrength: number,
     timeSec: number
   ): void {
+    if (this.performanceMode) return;
     ctx.save();
     const color =
       biome === "frost_fjord"

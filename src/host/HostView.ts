@@ -137,6 +137,10 @@ const HOST_CSS = `
   font-family: "Nunito Sans", system-ui, -apple-system, sans-serif;
   background: #0f172a;
 }
+.cb-root.cb-perf .cb-pill,
+.cb-root.cb-perf .cb-overlay {
+  backdrop-filter: none;
+}
 .cb-canvas {
   display: block;
   width: 100%;
@@ -415,6 +419,20 @@ export function mountCraterBrigadeHost(rootValue: unknown, source: HostGameState
   let camY = WORLD_HEIGHT / 2;
   let camZoom = 1;
   let lastOverlayKey = "";
+  let lastHudMetaSignature = "";
+  let lastTeamsSignature = "";
+  let performanceMode =
+    typeof document !== "undefined" &&
+    document.documentElement.getAttribute("data-opl-performance-mode") === "1";
+
+  const applyPerformanceMode = (enabled: boolean): void => {
+    performanceMode = enabled;
+    container.classList.toggle("cb-perf", enabled);
+    terrainRenderer.setPerformanceMode(enabled);
+    critterRenderer.setPerformanceMode(enabled);
+    vfxRenderer.setPerformanceMode(enabled);
+  };
+  applyPerformanceMode(performanceMode);
 
   // Scripted cinematic CameraDirector (overview -> casualty -> crate -> calm turn transition)
   type CameraPhase = "follow" | "overview" | "casualty" | "crate";
@@ -489,17 +507,34 @@ export function mountCraterBrigadeHost(rootValue: unknown, source: HostGameState
   };
   window.addEventListener("keydown", handleKeyDown);
 
+  let viewW = Math.max(320, container.clientWidth || window.innerWidth);
+  let viewH = Math.max(240, container.clientHeight || window.innerHeight);
+  let currentDpr = performanceMode ? 1 : Math.min(1.5, window.devicePixelRatio || 1);
+
   function resizeCanvas(): void {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const w = Math.max(320, container.clientWidth || window.innerWidth);
-    const h = Math.max(240, container.clientHeight || window.innerHeight);
-    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
+    currentDpr = performanceMode ? 1 : Math.min(1.5, window.devicePixelRatio || 1);
+    viewW = Math.max(320, container.clientWidth || window.innerWidth);
+    viewH = Math.max(240, container.clientHeight || window.innerHeight);
+    const targetW = Math.round(viewW * currentDpr);
+    const targetH = Math.round(viewH * currentDpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
     }
   }
   resizeCanvas();
+  const resizeObserver =
+    typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => resizeCanvas())
+      : null;
+  resizeObserver?.observe(container);
   window.addEventListener("resize", resizeCanvas);
+
+  const handlePerformanceModeChange = (event: Event) => {
+    applyPerformanceMode(Boolean((event as CustomEvent<{ enabled?: boolean }>).detail?.enabled));
+    resizeCanvas();
+  };
+  window.addEventListener("opl:performance-mode-change", handlePerformanceModeChange);
 
   function renderOverlay(appState: HostAppStateLike, gameState: CraterBrigadeState | null): void {
     const phase = appState.game?.phase;
@@ -644,69 +679,85 @@ export function mountCraterBrigadeHost(rootValue: unknown, source: HostGameState
       gameState.turn.retreatEndsAt !== null &&
       now < gameState.turn.retreatEndsAt;
 
-    turnTextEl.textContent = retreating
-      ? `${copy.retreatLabel} · ${activeUnit?.name ?? ""}`
-      : `${copy.turnLabel} ${gameState.turn.turnNumber} · ${activePlayer?.name ?? ""} (${activeUnit?.name ?? ""})`;
-
     const deadline = retreating ? gameState.turn.retreatEndsAt : gameState.turn.resolvingShot ? null : gameState.turn.turnEndsAt;
     const sec = deadline ? Math.max(0, Math.ceil((deadline - now) / 1000)) : 0;
-    timerEl.textContent = deadline ? `${sec}s` : "—";
-    timerEl.style.color = sec <= 5 && deadline ? "#f87171" : "#fde047";
+    const bannerVisible = Boolean(gameState.lastBanner && now < gameState.lastBanner.expiresAt);
+    const bannerText = bannerVisible ? gameState.lastBanner!.text : "";
 
-    windTextEl.textContent = gameState.turn.suddenDeathActive
-      ? `${copy.suddenDeath} · ${gameState.wind.label}`
-      : gameState.wind.label;
-    overviewHintEl.textContent = copy.overviewHint;
+    const metaSignature = `${lang}|${gameState.turn.turnNumber}|${activePlayer?.name ?? ""}|${activeUnit?.name ?? ""}|${retreating}|${deadline ? sec : "x"}|${gameState.turn.suddenDeathActive}|${gameState.wind.label}|${gameState.wind.strength}|${bannerText}`;
+    if (metaSignature !== lastHudMetaSignature) {
+      lastHudMetaSignature = metaSignature;
+      turnTextEl.textContent = retreating
+        ? `${copy.retreatLabel} · ${activeUnit?.name ?? ""}`
+        : `${copy.turnLabel} ${gameState.turn.turnNumber} · ${activePlayer?.name ?? ""} (${activeUnit?.name ?? ""})`;
 
-    const str = gameState.wind.strength;
-    if (str >= 0) {
-      windFill.style.left = "50%";
-      windFill.style.width = `${Math.round(str * 50)}%`;
-    } else {
-      const wPct = Math.round(Math.abs(str) * 50);
-      windFill.style.left = `${50 - wPct}%`;
-      windFill.style.width = `${wPct}%`;
-    }
+      timerEl.textContent = deadline ? `${sec}s` : "—";
+      timerEl.style.color = sec <= 5 && deadline ? "#f87171" : "#fde047";
 
-    if (gameState.lastBanner && now < gameState.lastBanner.expiresAt) {
-      bannerEl.textContent = gameState.lastBanner.text;
-      bannerEl.style.opacity = "1";
-    } else {
-      bannerEl.style.opacity = "0";
+      windTextEl.textContent = gameState.turn.suddenDeathActive
+        ? `${copy.suddenDeath} · ${gameState.wind.label}`
+        : gameState.wind.label;
+      overviewHintEl.textContent = copy.overviewHint;
+
+      const str = gameState.wind.strength;
+      if (str >= 0) {
+        windFill.style.left = "50%";
+        windFill.style.width = `${Math.round(str * 50)}%`;
+      } else {
+        const wPct = Math.round(Math.abs(str) * 50);
+        windFill.style.left = `${50 - wPct}%`;
+        windFill.style.width = `${wPct}%`;
+      }
+
+      if (bannerVisible) {
+        bannerEl.textContent = bannerText;
+        bannerEl.style.opacity = "1";
+      } else {
+        bannerEl.style.opacity = "0";
+      }
     }
 
     // Team HP chips
-    const frag = document.createDocumentFragment();
-    for (const player of gameState.players) {
-      const totalHp = player.units.reduce((sum, u) => sum + (u.alive ? u.hp : 0), 0);
+    let teamsSignature = `${gameState.turn.currentPlayerId ?? ""}`;
+    const playerSummaries = gameState.players.map((player) => {
+      const totalHp = Math.round(player.units.reduce((sum, u) => sum + (u.alive ? u.hp : 0), 0));
       const maxHp = Math.max(1, player.units.length * 100);
-      const chip = document.createElement("div");
-      chip.className = `cb-team-chip${player.playerId === gameState.turn.currentPlayerId ? " active" : ""}${player.eliminated ? " eliminated" : ""}`;
-      chip.style.borderColor = player.color;
+      teamsSignature += `|${player.playerId}:${player.name}:${player.color}:${player.eliminated ? 1 : 0}:${totalHp}:${maxHp}`;
+      return { player, totalHp, maxHp };
+    });
 
-      const dot = document.createElement("span");
-      dot.className = "cb-team-dot";
-      dot.style.background = player.color;
+    if (teamsSignature !== lastTeamsSignature) {
+      lastTeamsSignature = teamsSignature;
+      const frag = document.createDocumentFragment();
+      for (const { player, totalHp, maxHp } of playerSummaries) {
+        const chip = document.createElement("div");
+        chip.className = `cb-team-chip${player.playerId === gameState.turn.currentPlayerId ? " active" : ""}${player.eliminated ? " eliminated" : ""}`;
+        chip.style.borderColor = player.color;
 
-      const name = document.createElement("span");
-      name.textContent = player.name;
+        const dot = document.createElement("span");
+        dot.className = "cb-team-dot";
+        dot.style.background = player.color;
 
-      const track = document.createElement("div");
-      track.className = "cb-hp-track";
-      const fill = document.createElement("div");
-      fill.className = "cb-hp-fill";
-      fill.style.width = `${Math.round((totalHp / maxHp) * 100)}%`;
-      fill.style.background = player.color;
-      track.append(fill);
+        const name = document.createElement("span");
+        name.textContent = player.name;
 
-      const hpVal = document.createElement("span");
-      hpVal.textContent = `${Math.round(totalHp)}`;
-      hpVal.style.fontVariantNumeric = "tabular-nums";
+        const track = document.createElement("div");
+        track.className = "cb-hp-track";
+        const fill = document.createElement("div");
+        fill.className = "cb-hp-fill";
+        fill.style.width = `${Math.round((totalHp / maxHp) * 100)}%`;
+        fill.style.background = player.color;
+        track.append(fill);
 
-      chip.append(dot, name, track, hpVal);
-      frag.append(chip);
+        const hpVal = document.createElement("span");
+        hpVal.textContent = `${totalHp}`;
+        hpVal.style.fontVariantNumeric = "tabular-nums";
+
+        chip.append(dot, name, track, hpVal);
+        frag.append(chip);
+      }
+      teamsEl.replaceChildren(frag);
     }
-    teamsEl.replaceChildren(frag);
   }
 
   function drawMinimap(
@@ -790,10 +841,7 @@ export function mountCraterBrigadeHost(rootValue: unknown, source: HostGameState
     lastFrameMs = nowMs;
     const timeSec = nowMs / 1000;
 
-    resizeCanvas();
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const viewW = canvas.width / dpr;
-    const viewH = canvas.height / dpr;
+    const dpr = currentDpr;
 
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -950,8 +998,10 @@ export function mountCraterBrigadeHost(rootValue: unknown, source: HostGameState
   return () => {
     cancelAnimationFrame(rafId);
     unsubscribe();
+    resizeObserver?.disconnect();
     window.removeEventListener("resize", resizeCanvas);
     window.removeEventListener("keydown", handleKeyDown);
+    window.removeEventListener("opl:performance-mode-change", handlePerformanceModeChange);
     audioRig.destroy();
     container.remove();
   };

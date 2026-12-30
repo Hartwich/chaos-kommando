@@ -259,6 +259,7 @@ export interface DrawMarshmallowParams {
   inDanger?: boolean;
   deathProgress?: number;
   weaponDrawPop?: number;
+  performanceMode?: boolean;
   drawHeldWeapon?: (ox: number, oy: number) => void;
 }
 
@@ -277,6 +278,7 @@ export function drawSoftBodyMarshmallow(p: DrawMarshmallowParams): void {
     lookTargetAngle,
     inDanger = false,
     deathProgress = 0,
+    performanceMode = false,
     drawHeldWeapon
   } = p;
 
@@ -363,14 +365,17 @@ export function drawSoftBodyMarshmallow(p: DrawMarshmallowParams): void {
     ctx.closePath();
   };
 
-  const cylGrad = ctx.createLinearGradient(midX - baseW * 1.1, midY, midX + baseW * 1.1, midY);
-  cylGrad.addColorStop(0, f > 0 ? flavor.shadow : flavor.light);
-  cylGrad.addColorStop(0.28, flavor.light);
-  cylGrad.addColorStop(0.68, flavor.mid);
-  cylGrad.addColorStop(1, flavor.shadow);
-
   buildBodyPath();
-  ctx.fillStyle = cylGrad;
+  if (performanceMode) {
+    ctx.fillStyle = flavor.mid;
+  } else {
+    const cylGrad = ctx.createLinearGradient(midX - baseW * 1.1, midY, midX + baseW * 1.1, midY);
+    cylGrad.addColorStop(0, f > 0 ? flavor.shadow : flavor.light);
+    cylGrad.addColorStop(0.28, flavor.light);
+    cylGrad.addColorStop(0.68, flavor.mid);
+    cylGrad.addColorStop(1, flavor.shadow);
+    ctx.fillStyle = cylGrad;
+  }
   ctx.fill();
 
   ctx.save();
@@ -398,26 +403,32 @@ export function drawSoftBodyMarshmallow(p: DrawMarshmallowParams): void {
   ctx.restore();
 
   // Soft bottom ground-bounce shading
-  const bottomShade = ctx.createLinearGradient(0, baseY - 9, 0, baseY + 3);
-  bottomShade.addColorStop(0, "rgba(69, 26, 3, 0)");
-  bottomShade.addColorStop(1, "rgba(69, 26, 3, 0.16)");
-  ctx.fillStyle = bottomShade;
-  ctx.fillRect(-baseW - 12, baseY - 10, baseW * 2 + 24, 16);
+  if (!performanceMode) {
+    const bottomShade = ctx.createLinearGradient(0, baseY - 9, 0, baseY + 3);
+    bottomShade.addColorStop(0, "rgba(69, 26, 3, 0)");
+    bottomShade.addColorStop(1, "rgba(69, 26, 3, 0.16)");
+    ctx.fillStyle = bottomShade;
+    ctx.fillRect(-baseW - 12, baseY - 10, baseW * 2 + 24, 16);
+  }
 
   // Dynamic Campfire Toastiness overlay + caramelized blisters as HP drops!
   if (toastiness > 0.05) {
-    const toastGrad = ctx.createRadialGradient(
-      topX + f * 4,
-      topY + 6,
-      2,
-      topX + f * 3,
-      midY - 2,
-      bodyH * 0.85
-    );
-    toastGrad.addColorStop(0, `rgba(180, 83, 9, ${(toastiness * 0.65).toFixed(2)})`);
-    toastGrad.addColorStop(0.55, `rgba(217, 119, 6, ${(toastiness * 0.32).toFixed(2)})`);
-    toastGrad.addColorStop(1, "rgba(217, 119, 6, 0)");
-    ctx.fillStyle = toastGrad;
+    if (performanceMode) {
+      ctx.fillStyle = `rgba(180, 83, 9, ${(toastiness * 0.42).toFixed(2)})`;
+    } else {
+      const toastGrad = ctx.createRadialGradient(
+        topX + f * 4,
+        topY + 6,
+        2,
+        topX + f * 3,
+        midY - 2,
+        bodyH * 0.85
+      );
+      toastGrad.addColorStop(0, `rgba(180, 83, 9, ${(toastiness * 0.65).toFixed(2)})`);
+      toastGrad.addColorStop(0.55, `rgba(217, 119, 6, ${(toastiness * 0.32).toFixed(2)})`);
+      toastGrad.addColorStop(1, "rgba(217, 119, 6, 0)");
+      ctx.fillStyle = toastGrad;
+    }
     ctx.fillRect(-baseW - 14, topY - 10, baseW * 2 + 28, bodyH + 20);
 
     if (toastiness > 0.42) {
@@ -442,11 +453,15 @@ export function drawSoftBodyMarshmallow(p: DrawMarshmallowParams): void {
   // Molten inner overload glow + sizzling crust cracks right before farewell detonation!
   if (dying) {
     const pulse = 0.5 + 0.5 * Math.sin(timeSec * 28);
-    const moltenGrad = ctx.createRadialGradient(midX, midY, 2, midX, midY, bodyH * 0.8);
-    moltenGrad.addColorStop(0, `rgba(254, 240, 138, ${(0.25 + dp * 0.55 * pulse).toFixed(2)})`);
-    moltenGrad.addColorStop(0.55, `rgba(239, 68, 68, ${(0.2 + dp * 0.5).toFixed(2)})`);
-    moltenGrad.addColorStop(1, "rgba(185, 28, 28, 0)");
-    ctx.fillStyle = moltenGrad;
+    if (performanceMode) {
+      ctx.fillStyle = `rgba(239, 68, 68, ${(0.22 + dp * 0.45 * pulse).toFixed(2)})`;
+    } else {
+      const moltenGrad = ctx.createRadialGradient(midX, midY, 2, midX, midY, bodyH * 0.8);
+      moltenGrad.addColorStop(0, `rgba(254, 240, 138, ${(0.25 + dp * 0.55 * pulse).toFixed(2)})`);
+      moltenGrad.addColorStop(0.55, `rgba(239, 68, 68, ${(0.2 + dp * 0.5).toFixed(2)})`);
+      moltenGrad.addColorStop(1, "rgba(185, 28, 28, 0)");
+      ctx.fillStyle = moltenGrad;
+    }
     ctx.fillRect(-baseW - 14, topY - 10, baseW * 2 + 28, bodyH + 20);
 
     ctx.strokeStyle = `rgba(41, 18, 8, ${(0.35 + dp * 0.5).toFixed(2)})`;

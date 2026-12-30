@@ -54,6 +54,11 @@ const SPECIES_PALETTES: Record<CritterSpeciesId, SpeciesColors> = {
 
 export class CritterRenderer {
   private runtimes = new Map<string, UnitVisualRuntime>();
+  private performanceMode = false;
+
+  setPerformanceMode(enabled: boolean): void {
+    this.performanceMode = enabled;
+  }
 
   reset(): void {
     this.runtimes.clear();
@@ -443,6 +448,7 @@ export class CritterRenderer {
         inDanger,
         deathProgress,
         weaponDrawPop: rt.weaponDrawPop,
+        performanceMode: this.performanceMode,
         drawHeldWeapon:
           showWeapon && activeWeaponId
             ? (ox, oy) => {

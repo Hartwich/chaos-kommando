@@ -103,17 +103,24 @@ interface CachedMask {
 
 const maskCache = new Map<string, CachedMask>();
 
+function setCachedMask(key: string, mask: TerrainMask): void {
+  if (!maskCache.has(key)) {
+    while (maskCache.size >= 24) {
+      const oldest = maskCache.keys().next().value;
+      if (!oldest) break;
+      maskCache.delete(oldest);
+    }
+  }
+  maskCache.set(key, { key, mask });
+}
+
 function getTerrainMask(state: CraterBrigadeState): TerrainMask {
   const key = `${state.terrain.biome}:${state.terrain.seed}`;
   let entry = maskCache.get(key);
   if (!entry || entry.mask.appliedCarves > state.terrain.carves.length) {
     const mask = buildTerrainMaskFromState(state.terrain);
-    entry = { key, mask };
-    if (maskCache.size > 24) {
-      const oldest = maskCache.keys().next().value;
-      if (oldest) maskCache.delete(oldest);
-    }
-    maskCache.set(key, entry);
+    setCachedMask(key, mask);
+    return mask;
   } else if (entry.mask.appliedCarves < state.terrain.carves.length) {
     entry.mask.applyCarves(state.terrain.carves);
   }
@@ -1651,6 +1658,169 @@ function stepPropsAndAirstrike(state: CraterBrigadeState, mask: TerrainMask, dt:
   state.crates = state.crates.filter((c) => !c.collected);
 }
 
+function toSlimControllerState(
+  state: CraterBrigadeState,
+  players: CraterPlayerState[]
+): CraterBrigadeState {
+  return {
+    ...state,
+    terrain: {
+      ...state.terrain,
+      carves: []
+    },
+    players,
+    projectiles: [],
+    gravestones: [],
+    mines: [],
+    barrels: [],
+    crates: [],
+    deathQueue: [],
+    activeDeath: null,
+    airstrike: null,
+    burst: null,
+    weaponActions: [],
+    explosions: [],
+    damageNumbers: [],
+    heldControls: {}
+  };
+}
+
+function isWorldIdle(
+  state: CraterBrigadeState,
+  mask: TerrainMask,
+  now: number,
+  activePlayerDisconnected: boolean
+): boolean {
+  if (state.weapons.length === 0) return false;
+  if (
+    state.explosions.some((e) => now - e.createdAt >= 2_600) ||
+    state.damageNumbers.some((d) => now - d.createdAt >= 2_200) ||
+    state.weaponActions.some((w) => now - w.firedAt >= 1_600)
+  ) {
+    return false;
+  }
+  if (state.turn.chargeStartedAt !== null && !state.turn.hasFired) return false;
+  if (!state.turn.resolvingShot && now >= state.turn.turnEndsAt) return false;
+  if (state.turn.resolvingShot) return false;
+  if (
+    state.burst !== null ||
+    state.projectiles.length > 0 ||
+    state.airstrike !== null ||
+    state.rope !== null ||
+    state.activeDeath !== null ||
+    state.deathQueue.length > 0
+  ) {
+    return false;
+  }
+
+  const activePlayerId = state.turn.currentPlayerId;
+  const activeUnit = findUnit(state, state.turn.activeUnitId);
+  if (!activeUnit || !activeUnit.alive || activeUnit.dying) return false;
+
+  const held = activePlayerId ? state.heldControls[activePlayerId] : undefined;
+  if (held) {
+    if (activePlayerDisconnected) {
+      if (held.moveX !== 0 || held.moveY !== 0 || held.aimX !== 0 || held.aimY !== 0) {
+        return false;
+      }
+    } else if (now >= state.turn.prepEndsAt) {
+      if (Math.abs(held.moveX) > 0.14) return false;
+      if (Math.hypot(held.aimX, held.aimY) > 0.16) {
+        const nextAim = Math.atan2(held.aimY, held.aimX);
+        const nextFacing: 1 | -1 | null =
+          Math.abs(held.aimX) > 0.12 ? (held.aimX >= 0 ? 1 : -1) : null;
+        if (
+          activeUnit.aimAngle !== nextAim ||
+          (nextFacing !== null && activeUnit.facing !== nextFacing)
+        ) {
+          return false;
+        }
+      }
+    }
+  }
+
+  let livingPlayers = 0;
+  for (const p of state.players) {
+    if (p.units.some((u) => u.alive && !u.dying)) livingPlayers += 1;
+  }
+  if (livingPlayers <= 1) return false;
+
+  for (const u of getAllUnits(state)) {
+    if (!u.alive) continue;
+    if (
+      !u.grounded ||
+      u.dying ||
+      u.vx !== 0 ||
+      u.vy !== 0 ||
+      u.animState !== "idle" ||
+      u.y >= state.terrain.waterLevel + 10 ||
+      u.x < -30 ||
+      u.x > WORLD_WIDTH + 30
+    ) {
+      return false;
+    }
+    if (
+      !mask.isSolidWorld(u.x, u.y + 3) &&
+      !mask.isSolidWorld(u.x - 6, u.y + 3) &&
+      !mask.isSolidWorld(u.x + 6, u.y + 3)
+    ) {
+      return false;
+    }
+    for (const crate of state.crates) {
+      if (!crate.collected && Math.hypot(crate.x - u.x, crate.y - (u.y - 12)) <= 28) {
+        return false;
+      }
+    }
+  }
+
+  for (const mine of state.mines) {
+    if (mine.exploded) continue;
+    if (mine.armedAt !== null || mine.vx !== 0 || mine.vy !== 0 || !mask.isSolidWorld(mine.x, mine.y + 2)) {
+      return false;
+    }
+    for (const u of getAllUnits(state)) {
+      if (!u.alive || u.dying) continue;
+      if (Math.hypot(u.x - mine.x, (u.y - 10) - mine.y) <= 38) {
+        return false;
+      }
+    }
+  }
+
+  for (const barrel of state.barrels) {
+    if (barrel.exploded) continue;
+    if (barrel.vy !== 0 || !mask.isSolidWorld(barrel.x, barrel.y + 2)) {
+      return false;
+    }
+  }
+
+  for (const grave of state.gravestones) {
+    if (
+      !grave.grounded ||
+      grave.vx !== 0 ||
+      grave.vy !== 0 ||
+      grave.y >= state.terrain.waterLevel + 24 ||
+      !mask.isSolidWorld(grave.x, grave.y + 2)
+    ) {
+      return false;
+    }
+  }
+
+  for (const crate of state.crates) {
+    if (crate.collected) continue;
+    if (
+      !crate.grounded ||
+      crate.vx !== 0 ||
+      crate.vy !== 0 ||
+      crate.y >= state.terrain.waterLevel + 8 ||
+      !mask.isSolidWorld(crate.x, crate.y + 9)
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 function isWorldSettled(state: CraterBrigadeState, now: number): boolean {
   if (
     state.projectiles.length > 0 ||
@@ -1722,7 +1892,7 @@ export const craterBrigadeServerGame: ServerGame<CraterBrigadeState, CraterBriga
         : settings.arena;
 
     const mask = generateBiomeTerrainMask(biome, seed);
-    maskCache.set(`${biome}:${seed}`, { key: `${biome}:${seed}`, mask });
+    setCachedMask(`${biome}:${seed}`, mask);
 
     const totalUnits = context.players.length * settings.squadSize;
     const mineCount = 5;
@@ -1915,6 +2085,9 @@ export const craterBrigadeServerGame: ServerGame<CraterBrigadeState, CraterBriga
     if (playerId !== state.turn.currentPlayerId) {
       return state;
     }
+    if (context.players.find((p) => p.id === playerId)?.connected === false) {
+      return state;
+    }
 
     const now = context.now;
     if (now < state.turn.prepEndsAt || state.burst !== null) {
@@ -2082,8 +2255,27 @@ export const craterBrigadeServerGame: ServerGame<CraterBrigadeState, CraterBriga
 
     const now = context.now;
     const dt = clamp(deltaMs / 1000, 0.005, 0.06);
+    const activePlayerId = state.turn.currentPlayerId;
+    const activePlayerDisconnected =
+      activePlayerId !== null &&
+      context.players.find((p) => p.id === activePlayerId)?.connected === false;
+    const existingMask = getTerrainMask(state);
+
+    if (isWorldIdle(state, existingMask, now, activePlayerDisconnected)) {
+      return state;
+    }
+
     const next = cloneStateShallow(state, now);
-    const mask = getTerrainMask(next);
+    const mask = existingMask;
+
+    if (activePlayerDisconnected && activePlayerId) {
+      if (next.heldControls[activePlayerId]) {
+        next.heldControls[activePlayerId] = { moveX: 0, moveY: 0, aimX: 0, aimY: 0 };
+      }
+      if (next.rope && next.rope.unitId === next.turn.activeUnitId) {
+        next.rope.reelInput = 0;
+      }
+    }
 
     if (next.weapons.length === 0) {
       next.weapons = buildWeaponSummaries(context.language);
@@ -2187,6 +2379,27 @@ export const craterBrigadeServerGame: ServerGame<CraterBrigadeState, CraterBriga
       state.activeDeath === null &&
       state.deathQueue.length === 0
     );
+  },
+
+  toControllerState(state: CraterBrigadeState): CraterBrigadeState {
+    return toSlimControllerState(state, state.players);
+  },
+
+  toControllerStateForPlayer(
+    state: CraterBrigadeState,
+    _context: ServerGameContext,
+    playerId: string
+  ): CraterBrigadeState {
+    const activeUnitId = state.turn.activeUnitId;
+    const filteredPlayers = state.players.map((player) =>
+      player.playerId === playerId
+        ? player
+        : {
+            ...player,
+            units: player.units.filter((unit) => unit.id === activeUnitId)
+          }
+    );
+    return toSlimControllerState(state, filteredPlayers);
   },
 
   buildScore(state: CraterBrigadeState): ScoreEntry[] {
